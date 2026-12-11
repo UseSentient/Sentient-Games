@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080809">
+  <title>Sentient — Emulator Games</title>
+  <style>
+    :root{color-scheme:dark;--bg:#080809;--panel:#141416;--line:rgba(255,255,255,.11);--muted:#929298;--accent:#ff5968}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,rgba(255,65,80,.13),transparent 48%),var(--bg);color:#f5f5f6;font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+    .shell{width:min(1120px,100%);margin:auto;padding:34px 22px 48px}
+    .top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:30px}
+    .brand{font-size:13px;letter-spacing:2.6px;text-transform:uppercase;color:#aaa;font-weight:700}
+    .brand b{color:var(--accent)}
+    .back{color:#eee;text-decoration:none;border:1px solid var(--line);padding:9px 13px;border-radius:10px;background:#151518}
+    .back:hover{border-color:var(--accent)}
+    .eyebrow{font-size:10px;letter-spacing:2.5px;color:var(--accent);font-weight:800}
+    h1{font-size:clamp(30px,5vw,48px);letter-spacing:-1.8px;line-height:1.05;margin:9px 0}
+    .intro{color:var(--muted);max-width:650px;margin:0 0 25px}
+    .toolbar{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 17px}
+    input{flex:1 1 230px;min-width:0;background:#151518;color:#fff;border:1px solid var(--line);border-radius:11px;padding:12px 14px;font:inherit;outline:none}
+    input:focus{border-color:var(--accent)}
+    .filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}
+    .chip{border:1px solid var(--line);border-radius:999px;background:#141416;color:#aaa;padding:8px 12px;cursor:pointer;font:600 12px system-ui}
+    .chip.active,.chip:hover{color:#fff;border-color:rgba(255,89,104,.65);background:rgba(255,89,104,.12)}
+    .meta{display:flex;justify-content:space-between;gap:12px;color:#777;font-size:11px;letter-spacing:1px;text-transform:uppercase;margin-bottom:12px}
+    .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+    .game{display:flex;flex-direction:column;min-width:0;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:rgba(255,255,255,.025);transition:transform .2s,border-color .2s,box-shadow .2s}
+    .game:hover{transform:translateY(-3px);border-color:rgba(255,89,104,.7);box-shadow:0 10px 28px rgba(0,0,0,.25)}
+    .game img{width:100%;height:138px;object-fit:cover;background:#17171b}
+    .game .no-image{height:138px;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#402026,#17171b 70%);font-size:36px;color:#ff8791}
+    .game .info{padding:11px 12px 13px}
+    .game h2{font-size:13px;line-height:1.35;margin:0 0 5px}
+    .game p{font-size:10px;color:#999;margin:0;text-transform:uppercase;letter-spacing:1px}
+    .game.upload{border-style:dashed;background:rgba(255,89,104,.045)}
+    .empty{display:none;padding:30px;text-align:center;color:#999;border:1px dashed var(--line);border-radius:12px}
+    .foot{border-top:1px solid var(--line);margin-top:32px;padding-top:16px;color:#777;font-size:11px}
+    .foot a{color:#ff8b95}
+    @media(max-width:850px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media(max-width:600px){.shell{padding:25px 15px 36px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.game img,.game .no-image{height:112px}.top{margin-bottom:25px}}
+    @media(prefers-reduced-motion:reduce){.game{transition:none}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <div class="brand"><b>Sentient</b> / Retro Arcade</div>
+      <a class="back" href="../arcade.html">← Back to arcade</a>
+    </header>
+    <div class="eyebrow">CLASSIC CONSOLES</div>
+    <h1>Emulator Games</h1>
+    <p class="intro">Pick a game to launch it in the built-in WebRetro emulator. Your browser stores emulator saves locally; use the emulator's save/export tools to back them up.</p>
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Search games…" autocomplete="off" aria-label="Search emulator games">
+    </div>
+    <nav class="filters" id="filters" aria-label="Filter by system">
+      <button class="chip active" data-system="All">All systems</button>
+    </nav>
+    <div class="meta"><span>Available titles</span><span id="count">Loading…</span></div>
+    <section class="grid" id="games" aria-live="polite"></section>
+    <div class="empty" id="empty">No games match that search.</div>
+    <footer class="foot">
+      Emulator: <a href="https://github.com/BinBashBanana/webretro" target="_blank" rel="noopener noreferrer">WebRetro</a>.
+      Game files and thumbnails are loaded from this project's existing <code>unblocked-games-main/webretro</code> folder.
+      Only use ROM files you have the right to use.
+    </footer>
+  </main>
+  <script>
+    const catalogUrl = "../unblocked-games-main/webretro/roms.json";
+    const emulatorUrl = "../unblocked-games-main/webretro/index.html";
+    const gamesEl = document.getElementById("games");
+    const searchEl = document.getElementById("search");
+    const filtersEl = document.getElementById("filters");
+    const countEl = document.getElementById("count");
+    const emptyEl = document.getElementById("empty");
+    let catalog = [];
+    let activeSystem = "All";
+
+    function cleanTitle(value) {
+      return String(value || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+    }
+    function makeCard(game) {
+      const a = document.createElement("a");
+      a.className = "game";
+      const title = cleanTitle(game.title);
+      if (!game.filename) {
+        a.classList.add("upload");
+        a.href = emulatorUrl;
+        a.innerHTML = '<div class="no-image" aria-hidden="true">＋</div><div class="info"><h2>Load your own ROM</h2><p>Choose a core and upload a file</p></div>';
+        return a;
+      }
+      a.href = emulatorUrl + "?core=autodetect&rom=" + encodeURIComponent(game.filename);
+      const img = document.createElement("img");
+      img.loading = "lazy";
+      img.alt = title;
+      img.src = "../unblocked-games-main/webretro/thumb/" + encodeURIComponent(game.thumb || "");
+      img.onerror = () => { img.replaceWith(Object.assign(document.createElement("div"), {className:"no-image",textContent:"🎮"})); };
+      const info = document.createElement("div");
+      info.className = "info";
+      const heading = document.createElement("h2");
+      heading.textContent = title;
+      const system = document.createElement("p");
+      system.textContent = String(game.system || "Other").toUpperCase();
+      info.append(heading, system);
+      a.append(img, info);
+      return a;
+    }
+    function render() {
+      const query = searchEl.value.trim().toLowerCase();
+      const visible = catalog.filter(game => {
+        const title = cleanTitle(game.title).toLowerCase();
+        const system = String(game.system || "Other");
+        return (activeSystem === "All" || system === activeSystem) && (!query || title.includes(query));
+      });
+      gamesEl.replaceChildren(...visible.map(makeCard));
+      const upload = makeCard({title:"Load your own ROM",filename:"",system:"Upload"});
+      if (activeSystem === "All" && !query) gamesEl.append(upload);
+      countEl.textContent = visible.length + (activeSystem === "All" && !query ? 1 : 0) + " ITEMS";
+      emptyEl.style.display = visible.length ? "none" : "block";
+    }
+    function setFilters() {
+      const systems = [...new Set(catalog.map(game => String(game.system || "Other")))].sort();
+      for (const system of systems) {
+        const button = document.createElement("button");
+        button.className = "chip";
+        button.dataset.system = system;
+        button.textContent = system.toUpperCase();
+        filtersEl.append(button);
+      }
+      filtersEl.addEventListener("click", event => {
+        const button = event.target.closest("button[data-system]");
+        if (!button) return;
+        activeSystem = button.dataset.system;
+        filtersEl.querySelectorAll(".chip").forEach(chip => chip.classList.toggle("active", chip === button));
+        render();
+      });
+    }
+    searchEl.addEventListener("input", render);
+    fetch(catalogUrl).then(response => {
+      if (!response.ok) throw new Error("Could not load the game list.");
+      return response.json();
+    }).then(data => {
+      catalog = Array.isArray(data.listing) ? data.listing : [];
+      setFilters();
+      render();
+    }).catch(() => {
+      countEl.textContent = "UNAVAILABLE";
+      emptyEl.textContent = "The emulator game list could not be loaded. Check that the unblocked-games-main/webretro folder is present.";
+      emptyEl.style.display = "block";
+    });
+  </script>
+</body>
+</html>
